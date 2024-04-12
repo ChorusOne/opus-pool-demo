@@ -1,56 +1,47 @@
 import { QueryKey, useQuery } from '@tanstack/react-query';
+import { OpusPool, OsTokenPositionHealth } from '@chorus-one/opus-pool';
+import { useChainContext } from '../context/neworkAndVaultContext';
+import { VaultData, useVaultDetails } from './useVaultDetails';
 import { Hex } from 'viem';
-import { Networks, OpusPool, OsTokenPositionHealth } from '@chorus-one/opus-pool';
-import { VaultData } from './useVaultDetails';
 
 export type HealthData = {
     initialHealth: OsTokenPositionHealth;
     updatedHealth: OsTokenPositionHealth;
 };
 
-export const useHealthQuery = ({
-    userAddress,
-    vaultAddress,
-    amountToMint,
-    vaultData,
-    network,
-}: {
-    userAddress: Hex | undefined;
-    vaultAddress: Hex | undefined;
-    amountToMint?: bigint;
-    vaultData: VaultData | undefined;
-    network: Networks;
-}) => {
-    const enabled = !!vaultData && !!amountToMint;
+export const useHealthQuery = ({ amountToMint }: { amountToMint?: bigint }) => {
+    const { chain, pool } = useChainContext();
+    const { data: vaultData } = useVaultDetails();
+    const enabled = !!chain && !!pool && !!vaultData && !!amountToMint;
     return useQuery<HealthData, unknown, HealthData, QueryKey>({
-        // @ts-expect-error: a known issue with queryKey typing
-        queryKey: ['health', userAddress, vaultAddress, amountToMint?.toString()],
-        queryFn: () => getHealth({ amountToMint: amountToMint!, vaultData, userAddress, vaultAddress, network }),
+        queryKey: ['health', amountToMint?.toString()],
+        queryFn: () => {
+            if (!enabled) {
+                throw new Error('Missing data in useHealthQuery');
+            }
+            return getHealth({
+                amountToMint: amountToMint!,
+                vaultData,
+                pool,
+                vaultAddress: chain?.custom?.vaultAddress as Hex,
+            });
+        },
         enabled,
         refetchOnWindowFocus: false,
     });
 };
 
 const getHealth = async ({
-    userAddress,
-    vaultAddress,
     amountToMint,
+    pool,
     vaultData,
-    network,
+    vaultAddress,
 }: {
-    userAddress: Hex | undefined;
-    vaultAddress: Hex | undefined;
     amountToMint: bigint;
-    vaultData: VaultData | undefined;
-    network: Networks;
+    pool: OpusPool;
+    vaultData: VaultData;
+    vaultAddress: Hex;
 }) => {
-    if (!userAddress || !vaultAddress || !vaultData) {
-        return undefined;
-    }
-    const pool = new OpusPool({
-        address: userAddress,
-        network: network,
-    });
     const { stake } = vaultData;
     const { minted, health } = await pool.getOsTokenPositionForVault(vaultAddress);
 

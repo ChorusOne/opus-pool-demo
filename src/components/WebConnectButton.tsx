@@ -1,25 +1,11 @@
-import { useEffect, useState } from 'react';
 import { useWeb3Modal } from '@web3modal/wagmi/react';
-import { useAccount, useNetwork } from 'wagmi';
-import { useNetworkAndVaultContext } from '../context/neworkAndVaultContext';
-import { Networks } from '@chorus-one/opus-pool';
+import { useAccount } from 'wagmi';
+import { useChainContext } from '../context/neworkAndVaultContext';
 
 export const ConnectButton = () => {
     const { open } = useWeb3Modal();
     const { address } = useAccount();
-    const { chain } = useNetwork();
-    const [networkError, setNetworkError] = useState<string | null>(null);
-    const { setWrongNetwork } = useNetworkAndVaultContext();
-    useEffect(() => {
-        if (!Object.keys(Networks).includes(chain?.name as string)) {
-            setWrongNetwork(true);
-            setNetworkError(`Please connect to ${Object.keys(Networks).join(', ')}`);
-        } else {
-            setWrongNetwork(false);
-            setNetworkError(null);
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [chain]);
+    const { chain } = useChainContext();
 
     return (
         <>
@@ -39,11 +25,11 @@ export const ConnectButton = () => {
                         <div
                             style={{
                                 fontSize: '0.8rem',
-                                color: networkError ? '#fc655b' : '#168F9C',
+                                color: chain ? '#168F9C' : '#fc655b',
                                 maxWidth: '10rem',
                             }}
                         >
-                            {networkError ? networkError : `Connected to ${chain.name}`}
+                            {chain ? `Connected to ${chain.name}` : 'Not connected'}
                         </div>
                     )}
                 </div>

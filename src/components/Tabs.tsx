@@ -54,7 +54,7 @@ export const Tabs = () => {
                     className={`tab-header ${activeTab === TabsEnum.Transactions ? 'active' : ''}`}
                     onClick={() => setActiveTab(TabsEnum.Transactions)}
                 >
-                    Transactions
+                    All vault transactions
                 </div>
             </div>
             <div className="tab-content">

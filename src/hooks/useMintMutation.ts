@@ -1,27 +1,36 @@
 import { useMutation } from '@tanstack/react-query';
-import { useWalletClient } from 'wagmi';
+import { useAccount, usePublicClient, useWalletClient } from 'wagmi';
 import toast from 'react-hot-toast';
-import { Hex } from 'viem';
+import { Hex, PublicClient, WalletClient } from 'viem';
 import { showSuccessToast } from '../components/SuccessToast';
-import { Networks, OpusPool } from '@chorus-one/opus-pool';
+import { OpusPool } from '@chorus-one/opus-pool';
+import { useChainContext } from '../context/neworkAndVaultContext';
 
 export const useMintMutation = () => {
+    const { address: userAddress } = useAccount();
+    const { pool, chain } = useChainContext();
+    const { data: walletClient } = useWalletClient();
+    const publicClient = usePublicClient();
     return useMutation({
         mutationKey: ['mint'],
-        mutationFn: ({
-            userAddress,
-            network,
-            vault,
-            amount,
-            walletClient,
-        }: {
-            userAddress: Hex;
-            network: Networks;
-            vault: Hex;
-            amount: bigint;
-            walletClient: ReturnType<typeof useWalletClient>['data'];
-        }) => mint({ userAddress, network, vault, amount, walletClient }),
-        onSuccess: (data) => showSuccessToast(data, 'Mint'),
+        mutationFn: ({ amount }: { amount: bigint }) => {
+            if (!userAddress || !pool || !chain?.custom?.vaultAddress || !walletClient || !publicClient) {
+                throw new Error('Missing data');
+            }
+            return mint({
+                userAddress,
+                pool,
+                vault: chain.custom.vaultAddress as Hex,
+                amount,
+                walletClient,
+                publicClient,
+            });
+        },
+        onSuccess: (data) => {
+            const hash = data as Hex;
+            const explorerUrl = chain?.custom?.explorerUrl;
+            return showSuccessToast(`${explorerUrl}${hash}`, 'Mint');
+        },
         onError: (error: unknown) => {
             let errorMessage: string;
             if (error instanceof Error) {
@@ -39,21 +48,18 @@ export const useMintMutation = () => {
 const mint = async ({
     userAddress,
     walletClient,
-    network,
+    pool,
     vault,
     amount,
+    publicClient,
 }: {
     userAddress: Hex;
-    walletClient: ReturnType<typeof useWalletClient>['data'];
-    network: Networks;
+    walletClient: WalletClient;
+    pool: OpusPool;
     vault: Hex;
     amount: bigint;
+    publicClient: PublicClient;
 }): Promise<Hex> => {
-    const pool = new OpusPool({
-        network: network,
-        address: userAddress,
-    });
-    if (!walletClient) throw new Error('Wallet client not found');
     const mintTx = await pool.buildMintTransaction({
         shares: amount,
         vault,
@@ -67,6 +73,7 @@ const mint = async ({
         gas: mintTx.gasEstimation,
         maxPriorityFeePerGas: mintTx.maxPriorityFeePerGas,
         maxFeePerGas: mintTx.maxFeePerGas,
+        chain: publicClient.chain,
     });
 
     if (!hash) {

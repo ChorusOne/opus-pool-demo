@@ -2,33 +2,24 @@
 import { useState } from 'react';
 import { FormComponent } from './FormComponent';
 import { parseEther } from 'viem/utils';
-import { useNetworkAndVaultContext } from '../context/neworkAndVaultContext';
-import { useAccount, useWalletClient } from 'wagmi';
+import { useAccount } from 'wagmi';
 import { useVaultDetails } from '../hooks/useVaultDetails';
 import { useUnstakeMutation } from '../hooks/useUnstakeMutation';
+import { useChainContext } from '../context/neworkAndVaultContext';
 
 export const UnstakeComponent = () => {
     const [amount, setAmount] = useState<bigint>(parseEther('0'));
     const { address } = useAccount();
-    const { vaultForChain, networkType } = useNetworkAndVaultContext();
-    const { data: vaultData } = useVaultDetails({
-        address,
-        vault: vaultForChain,
-        network: networkType,
-    });
+    const { data: vaultData } = useVaultDetails();
 
-    const { mutate: unstake, isError, isLoading, isSuccess } = useUnstakeMutation();
-    const { data: walletClient } = useWalletClient();
+    const { mutate: unstake, isError, isPending, isSuccess } = useUnstakeMutation();
+    const { chain } = useChainContext();
 
     const handleUnstake = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        if (!address || !vaultForChain) return;
+        if (!address || !chain) return;
         unstake({
-            userAddress: address,
-            network: networkType,
-            vault: vaultForChain,
             amount,
-            walletClient,
         });
         setAmount(parseEther('0'));
     };
@@ -41,7 +32,7 @@ export const UnstakeComponent = () => {
             maxAmount={vaultData?.maxWithdraw}
             setAmount={setAmount}
             isError={isError}
-            isLoading={isLoading}
+            isLoading={isPending}
             isSuccess={isSuccess}
             btnLabel="Unstake"
         />

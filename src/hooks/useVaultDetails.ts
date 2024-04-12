@@ -1,6 +1,7 @@
-import { Networks, OpusPool } from '@chorus-one/opus-pool';
+import { OpusPool } from '@chorus-one/opus-pool';
 import { useQuery } from '@tanstack/react-query';
 import { Hex, formatEther } from 'viem';
+import { useChainContext } from '../context/neworkAndVaultContext';
 
 export interface VaultData {
     stake: {
@@ -17,28 +18,23 @@ export interface VaultData {
     description: string;
 }
 
-export const useVaultDetails = ({
-    network,
-    vault,
-    address,
-}: {
-    network: Networks;
-    vault: Hex | undefined;
-    address: Hex | undefined;
-}) => {
-    const enabled = !!address && !!network && !!vault;
+export const useVaultDetails = () => {
+    const { chain, pool } = useChainContext();
+    const vault = chain?.custom?.vaultAddress as Hex;
+    const enabled = !!chain && !!pool && !!vault;
     return useQuery({
         queryKey: ['vaultDetails', vault],
-        queryFn: () => getVaultDetails({ address: address!, network, vault: vault! }),
+        queryFn: () => {
+            if (!enabled) {
+                throw new Error('Missing data in useVaultDetails');
+            }
+            return getVaultDetails({ pool, vault });
+        },
         enabled,
     });
 };
 
-const getVaultDetails = async ({ address, network, vault }: { address: Hex; network: Networks; vault: Hex }) => {
-    const pool = new OpusPool({
-        address,
-        network,
-    });
+const getVaultDetails = async ({ pool, vault }: { pool: OpusPool; vault: Hex }): Promise<VaultData> => {
     const [{ minted }, maxMint, maxWithdraw, stake, [vaultDetails]] = await Promise.all([
         pool.getOsTokenPositionForVault(vault),
         pool.getMaxMintForVault(vault),

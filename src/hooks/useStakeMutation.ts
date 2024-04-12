@@ -1,27 +1,36 @@
 import { useMutation } from '@tanstack/react-query';
-import { useWalletClient } from 'wagmi';
+import { useAccount, usePublicClient, useWalletClient } from 'wagmi';
 import toast from 'react-hot-toast';
-import { Hex } from 'viem';
+import { Hex, PublicClient, WalletClient } from 'viem';
+import { OpusPool } from '@chorus-one/opus-pool';
+import { useChainContext } from '../context/neworkAndVaultContext';
 import { showSuccessToast } from '../components/SuccessToast';
-import { Networks, OpusPool } from '@chorus-one/opus-pool';
 
 export const useStakeMutation = () => {
+    const { address: userAddress } = useAccount();
+    const { pool, chain } = useChainContext();
+    const { data: walletClient } = useWalletClient();
+    const publicClient = usePublicClient();
     return useMutation({
         mutationKey: ['stake'],
-        mutationFn: ({
-            userAddress,
-            network,
-            vault,
-            amount,
-            walletClient,
-        }: {
-            userAddress: Hex;
-            network: Networks;
-            vault: Hex;
-            amount: bigint;
-            walletClient: ReturnType<typeof useWalletClient>['data'];
-        }) => stake({ userAddress, network, vault, amount, walletClient }),
-        onSuccess: (data) => showSuccessToast(data, 'Stake'),
+        mutationFn: ({ amount }: { amount: bigint }) => {
+            if (!userAddress || !pool || !chain?.custom?.vaultAddress || !walletClient || !publicClient) {
+                throw new Error('Missing data in useStakeMutation');
+            }
+            return stake({
+                userAddress,
+                pool,
+                vault: chain.custom.vaultAddress as Hex,
+                amount,
+                walletClient,
+                publicClient,
+            });
+        },
+        onSuccess: (data) => {
+            const hash = data as Hex;
+            const explorerUrl = chain?.custom?.explorerUrl;
+            return showSuccessToast(`${explorerUrl}${hash}`, 'Stake');
+        },
         onError: (error: unknown) => {
             let errorMessage: string;
             if (error instanceof Error) {
@@ -40,17 +49,18 @@ export const useStakeMutation = () => {
 const stake = async ({
     userAddress,
     walletClient,
-    network,
+    publicClient,
+    pool,
     vault,
     amount,
 }: {
     userAddress: Hex;
-    walletClient: ReturnType<typeof useWalletClient>['data'];
-    network: Networks;
+    walletClient: WalletClient;
+    publicClient: PublicClient;
+    pool: OpusPool;
     vault: Hex;
     amount: bigint;
 }): Promise<Hex> => {
-    const pool = new OpusPool({ network, address: userAddress });
     const stakingReq = {
         vault,
         amount,
@@ -69,6 +79,7 @@ const stake = async ({
         gas: gasEstimation,
         maxPriorityFeePerGas,
         maxFeePerGas,
+        chain: publicClient.chain,
     });
     const receipt = await pool.connector.eth.waitForTransactionReceipt({ hash });
     if (receipt.status === 'reverted') {

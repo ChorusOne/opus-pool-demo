@@ -1,27 +1,36 @@
 import { useMutation } from '@tanstack/react-query';
-import { Hex } from 'viem';
-import { useWalletClient } from 'wagmi';
+import { Hex, PublicClient, WalletClient } from 'viem';
+import { useAccount, usePublicClient, useWalletClient } from 'wagmi';
 import { showSuccessToast } from '../components/SuccessToast';
 import toast from 'react-hot-toast';
-import { Networks, OpusPool } from '@chorus-one/opus-pool';
+import { OpusPool } from '@chorus-one/opus-pool';
+import { useChainContext } from '../context/neworkAndVaultContext';
 
 export const useUnstakeMutation = () => {
+    const { address: userAddress } = useAccount();
+    const { pool, chain } = useChainContext();
+    const { data: walletClient } = useWalletClient();
+    const publicClient = usePublicClient();
     return useMutation({
         mutationKey: ['unstake'],
-        mutationFn: ({
-            userAddress,
-            network,
-            vault,
-            amount,
-            walletClient,
-        }: {
-            userAddress: Hex;
-            network: Networks;
-            vault: Hex;
-            amount: bigint;
-            walletClient: ReturnType<typeof useWalletClient>['data'];
-        }) => unstake({ userAddress, network, vault, amount, walletClient }),
-        onSuccess: (data: Hex) => showSuccessToast(data, 'Unstake'),
+        mutationFn: ({ amount }: { amount: bigint }) => {
+            if (!userAddress || !pool || !chain?.custom?.vaultAddress || !walletClient || !publicClient) {
+                throw new Error('Missing data');
+            }
+            return unstake({
+                userAddress,
+                pool,
+                vault: chain.custom.vaultAddress as Hex,
+                amount,
+                walletClient,
+                publicClient,
+            });
+        },
+        onSuccess: (data) => {
+            const hash = data as Hex;
+            const explorerUrl = chain?.custom?.explorerUrl;
+            return showSuccessToast(`${explorerUrl}${hash}`, 'Unstake');
+        },
         onError: (error: unknown) => {
             let errorMessage: string;
             if (error instanceof Error) {
@@ -40,17 +49,18 @@ export const useUnstakeMutation = () => {
 const unstake = async ({
     userAddress,
     walletClient,
-    network,
+    publicClient,
+    pool,
     vault,
     amount,
 }: {
     userAddress: Hex;
-    walletClient: ReturnType<typeof useWalletClient>['data'];
-    network: Networks;
+    walletClient: WalletClient;
+    publicClient: PublicClient;
+    pool: OpusPool;
     vault: Hex;
     amount: bigint;
 }): Promise<Hex> => {
-    const pool = new OpusPool({ network, address: userAddress });
     const stakeRes = await pool.buildUnstakeTransaction({
         vault,
         amount,
@@ -67,6 +77,7 @@ const unstake = async ({
         gas: gasEstimation,
         maxPriorityFeePerGas,
         maxFeePerGas,
+        chain: publicClient.chain,
     });
     await pool.connector.eth
         .waitForTransactionReceipt({ hash })
