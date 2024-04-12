@@ -1,29 +1,12 @@
-import { useAccount } from 'wagmi';
 import { formatEther } from 'viem';
 import { VaultData, useVaultDetails } from '../hooks/useVaultDetails';
-import { useNetworkAndVaultContext } from '../context/neworkAndVaultContext';
 import { HealthData, useHealthQuery } from '../hooks/useHealthQuery';
 import { OsTokenPositionHealth } from '@chorus-one/opus-pool';
 
 export const VaultDetailsComponent = () => {
-    const { address } = useAccount();
-    const { vaultForChain, networkType } = useNetworkAndVaultContext();
-
-    const {
-        data: vaultData,
-        isError,
-        isLoading,
-    } = useVaultDetails({
-        address,
-        vault: vaultForChain,
-        network: networkType,
-    });
+    const { data: vaultData, isError, isLoading } = useVaultDetails();
     const { data: healthData } = useHealthQuery({
-        userAddress: address,
-        vaultAddress: vaultForChain,
         amountToMint: vaultData?.maxMint,
-        network: networkType,
-        vaultData,
     });
 
     return (
@@ -53,10 +36,13 @@ const Vault = ({ vault }: { vault: VaultData }) => {
                 display: 'grid',
                 gridTemplateColumns: 'auto 1fr',
                 justifyItems: 'start',
+                textAlign: 'left',
                 gap: '1rem',
                 border: '1px solid lightGrey',
                 borderRadius: '10px',
                 padding: '1rem',
+                maxWidth: '40vw',
+                wordWrap: 'break-word',
             }}
         >
             <strong>Vault name</strong>

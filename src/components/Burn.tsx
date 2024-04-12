@@ -1,35 +1,25 @@
 import React from 'react';
-import { useAccount, useWalletClient } from 'wagmi';
+import { useAccount } from 'wagmi';
 import { useState } from 'react';
 import { parseEther } from 'viem';
-import { useNetworkAndVaultContext } from '../context/neworkAndVaultContext';
 import { useVaultDetails } from '../hooks/useVaultDetails';
 import { BurnForm } from './BurnForm';
 import { useBurnMutation } from '../hooks/useBurnMutation';
+import { useChainContext } from '../context/neworkAndVaultContext';
 
 export const BurnComponent = () => {
     const { address } = useAccount();
     const [amount, setAmount] = useState<bigint>(parseEther('0'));
-    const { networkType, vaultForChain } = useNetworkAndVaultContext();
+    const { chain } = useChainContext();
 
-    const { data: vaultDetails } = useVaultDetails({
-        network: networkType,
-        vault: vaultForChain,
-        address: address,
-    });
-    const { mutate: burn, isError, isLoading, isSuccess } = useBurnMutation();
-
-    const { data: walletClient } = useWalletClient();
+    const { data: vaultDetails } = useVaultDetails();
+    const { mutate: burn, isError, isPending, isSuccess } = useBurnMutation();
 
     const handleBurn = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        if (!address || !vaultForChain) return;
+        if (!address || !chain?.custom?.vaultAddress) return;
         burn({
-            userAddress: address,
-            network: networkType,
-            vault: vaultForChain,
             amount,
-            walletClient,
         });
         setAmount(parseEther('0'));
     };
@@ -41,7 +31,7 @@ export const BurnComponent = () => {
                 maxAmount={vaultDetails?.minted}
                 setAmount={setAmount}
                 isError={isError}
-                isLoading={isLoading}
+                isLoading={isPending}
                 isSuccess={isSuccess}
             />
         </>

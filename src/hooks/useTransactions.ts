@@ -1,48 +1,34 @@
-import { Networks, OpusPool, VaultTransaction, getDefaultVaults } from '@chorus-one/opus-pool';
+import { Networks, OpusPool, VaultTransaction } from '@chorus-one/opus-pool';
 import { useQuery } from '@tanstack/react-query';
 import { Hex } from 'viem';
+import { useChainContext } from '../context/neworkAndVaultContext';
 
-export const useTransactionHistory = ({
-    network,
-    vaults,
-    address,
-}: {
-    network: Networks;
-    vaults: Hex | undefined;
-    address: Hex | undefined;
-}) => {
+export const useTransactionHistory = () => {
+    const { chain, pool } = useChainContext();
+    const vault = chain?.custom?.vaultAddress as Hex;
+    const enabled = !!chain && !!pool && !!vault;
     return useQuery({
-        queryKey: ['transactions', vaults],
-        queryFn: () => getTxHistory({ address, network, vaults }),
-        enabled: !!address && !!network && !!vaults,
+        queryKey: ['transactions', vault],
+        queryFn: () => {
+            if (!enabled) {
+                throw new Error('Missing data in useTransactionHistory');
+            }
+            return getTxHistory({ pool, vault });
+        },
+        enabled,
     });
 };
 
 const getTxHistory = async ({
-    address,
-    network,
-    vaults,
+    pool,
+    vault,
 }: {
-    address: Hex | undefined;
-    network: Networks;
-    vaults: Hex | undefined;
-}): Promise<VaultTransaction[]> => {
-    if (!address || !network) {
-        return [];
-    }
-    const pool = new OpusPool({
-        address,
-        network,
-    });
-    let requestedVaults: Hex[] = [];
-    if (!vaults) {
-        requestedVaults = getDefaultVaults(network);
-    } else {
-        requestedVaults = [vaults];
-    }
+    pool: OpusPool;
+    vault: Hex;
+}): Promise<{ chain: Networks; txData: VaultTransaction[] }> => {
     const txData: VaultTransaction[] = [];
     try {
-        const res: VaultTransaction[] = await pool.getTransactionsHistory(requestedVaults);
+        const res: VaultTransaction[] = await pool.getTransactionsHistory([vault]);
 
         if (res.length > 0) {
             res.forEach((tx) => {
@@ -53,5 +39,5 @@ const getTxHistory = async ({
         throw new Error(`Failed to get tx history: ${error}`);
     }
 
-    return txData;
+    return { chain: pool.connector.network, txData };
 };

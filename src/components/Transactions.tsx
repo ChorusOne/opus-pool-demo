@@ -1,23 +1,11 @@
-import { useAccount } from 'wagmi';
 import { formatEther } from 'viem';
 import { useTransactionHistory } from '../hooks/useTransactions';
-import { useNetworkAndVaultContext } from '../context/neworkAndVaultContext';
-import { explorerUrlsMap } from '../utils/constants';
-import { Networks, VaultTransaction } from '@chorus-one/opus-pool';
+import { VaultTransaction } from '@chorus-one/opus-pool';
+import { useChainContext } from '../context/neworkAndVaultContext';
 
 export const TransactionsComponent = () => {
-    const { address } = useAccount();
-    const { networkType, vaultForChain } = useNetworkAndVaultContext();
-    const {
-        data: transactions,
-        isError,
-        isLoading,
-    } = useTransactionHistory({
-        address,
-        network: networkType,
-        vaults: vaultForChain,
-    });
-
+    const { data: transactionsData, isError, isLoading } = useTransactionHistory();
+    const { chain } = useChainContext();
     return (
         <div
             style={{
@@ -30,9 +18,8 @@ export const TransactionsComponent = () => {
         >
             <h2 style={{ marginBottom: '1rem', alignSelf: 'center' }}>Transactions</h2>
             <table>
-                <thead style={{ position: 'sticky', top: 0, zIndex: 1 }}>
+                <thead style={{ position: 'sticky', top: 0, zIndex: 1, background: 'white' }}>
                     <tr>
-                        <th>Vault name</th>
                         <th>Vault address</th>
                         <th>Tx type</th>
                         <th>Tx hash</th>
@@ -46,7 +33,12 @@ export const TransactionsComponent = () => {
                             <td colSpan={5}>Loading...</td>
                         </tr>
                     ) : null}
-                    {transactions ? <Transactions transactions={transactions} networkType={networkType} /> : null}
+                    {transactionsData ? (
+                        <Transactions
+                            transactions={transactionsData.txData}
+                            explorerUrl={chain?.custom?.explorerUrl as string}
+                        />
+                    ) : null}
                     {isError ? (
                         <tr>
                             <td colSpan={5}>Error getting transactions</td>
@@ -57,31 +49,45 @@ export const TransactionsComponent = () => {
         </div>
     );
 };
-const Transactions = ({ transactions, networkType }: { transactions: VaultTransaction[]; networkType: Networks }) => {
+const Transactions = ({
+    transactions,
+    explorerUrl,
+}: {
+    transactions: VaultTransaction[];
+    explorerUrl: string | undefined;
+}) => {
     return transactions.map((transaction, index) => {
-        const vault = transaction.vault ? transaction.vault : null;
-        const shortAddress = vault ? vault.slice(0, 6) + '...' + vault.slice(-4) : 'No address';
-        const vaultName = vault;
+        const vaultAddress = transaction.vault ? transaction.vault : null;
         const type = transaction.type ? transaction.type : 'No type';
         const date = transaction.when ? transaction.when.toDateString() : 'No date';
         const hash = transaction.hash ? transaction.hash.split('-')[0] : '-';
-        const link = explorerUrlsMap.get(networkType);
+
         return (
             <tr key={index}>
-                <td>{vaultName}</td>
-                <td>{shortAddress}</td>
-                <td>{type}</td>
                 <td
                     style={{
-                        maxWidth: '100px',
+                        maxWidth: '150px',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
                     }}
                 >
-                    <a href={link + hash} target="_blank" rel="noreferrer">
-                        {hash}
-                    </a>
+                    {vaultAddress}
+                </td>
+                <td>{type}</td>
+                <td
+                    style={{
+                        maxWidth: '150px',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                    }}
+                >
+                    {explorerUrl ? (
+                        <a href={explorerUrl + hash} target="_blank" rel="noreferrer">
+                            {hash}
+                        </a>
+                    ) : null}
                 </td>
                 <td>{formatEther(transaction.amount, 'wei')} ETH</td>
                 <td>{date}</td>

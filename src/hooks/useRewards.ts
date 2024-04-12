@@ -1,49 +1,40 @@
 import { useQuery } from '@tanstack/react-query';
 import { Hex, formatGwei } from 'viem';
 import { ChartDataPoint } from '../components/Rewards';
-import { Networks, OpusPool, RewardsDataPoint } from '@chorus-one/opus-pool';
+import { OpusPool, RewardsDataPoint } from '@chorus-one/opus-pool';
+import { useChainContext } from '../context/neworkAndVaultContext';
 
-export const useRewards = ({
-    network,
-    vault,
-    address,
-    from,
-    to,
-}: {
-    network: Networks | undefined;
-    vault: Hex;
-    address: Hex | undefined;
-    from: Date;
-    to: Date;
-}) => {
-    // enable if address and netwrok are defined
+export const useRewards = () => {
+    const { pool, chain } = useChainContext();
+
+    const from = new Date();
+    from.setMonth(from.getMonth() - 1);
+    const to = new Date();
+
+    const enabled = !!chain && !!pool && !!chain?.custom?.vaultAddress;
     return useQuery({
         queryKey: ['rewards'],
-        queryFn: () => getRewards({ address, network, vault, from, to }),
-        enabled: !!address && !!vault && !!network,
+        queryFn: () => {
+            if (!enabled) {
+                throw new Error('Missing data');
+            }
+            return getRewards({ pool, vault: chain?.custom?.vaultAddress as Hex, from, to });
+        },
+        enabled,
     });
 };
 
 const getRewards = async ({
-    address,
-    network,
+    pool,
     vault,
     from,
     to,
 }: {
-    address: Hex | undefined;
-    network: Networks | undefined;
+    pool: OpusPool;
     vault: Hex;
     from: Date;
     to: Date;
 }): Promise<ChartDataPoint[]> => {
-    if (!address || !network || !vault) {
-        return [];
-    }
-    const pool = new OpusPool({
-        address,
-        network,
-    });
     const rewardsRequest = {
         from,
         to,

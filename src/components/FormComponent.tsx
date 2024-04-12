@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { formatEther } from 'viem';
-import { useNetworkAndVaultContext } from '../context/neworkAndVaultContext';
+import { useChainContext } from '../context/neworkAndVaultContext';
 import { useAccount } from 'wagmi';
 import toast, { LoaderIcon } from 'react-hot-toast';
 import { AmountInput } from './AmountInput';
@@ -26,7 +26,7 @@ export const FormComponent = ({
     isSuccess: boolean;
     btnLabel: string;
 }) => {
-    const { wrongNetwork } = useNetworkAndVaultContext();
+    const { chain } = useChainContext();
     const { isConnected } = useAccount();
 
     useEffect(() => {
@@ -34,6 +34,7 @@ export const FormComponent = ({
             toast.error('Something went wrong');
         }
     }, [isError]);
+    const isDisabled = !isConnected || isLoading || !chain;
 
     return (
         <div style={{ padding: '1rem', border: '1px' }}>
@@ -47,7 +48,7 @@ export const FormComponent = ({
                 <AmountInput
                     setAmount={setAmount}
                     isSuccess={isSuccess}
-                    disabled={!isConnected || isLoading || wrongNetwork}
+                    disabled={isDisabled}
                     title={!isConnected ? 'Connect wallet' : 'Enter the amount to stake'}
                 />
                 <div
@@ -65,7 +66,7 @@ export const FormComponent = ({
                         {maxAmount ? Number(formatEther(maxAmount)).toLocaleString('US-EN') : '0'} ETH
                     </div>
                 </div>
-                <button disabled={!isConnected || isLoading || wrongNetwork} type="submit">
+                <button disabled={isDisabled} type="submit">
                     {isConnected ? (
                         isLoading ? (
                             <div

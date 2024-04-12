@@ -1,7 +1,5 @@
-import { useAccount } from 'wagmi';
 import { LineChart, Line, XAxis, YAxis } from 'recharts';
 import { useRewards } from '../hooks/useRewards';
-import { useNetworkAndVaultContext } from '../context/neworkAndVaultContext';
 
 export type ChartDataPoint = {
     amount: number;
@@ -9,24 +7,7 @@ export type ChartDataPoint = {
 };
 
 export const RewardsComponent = () => {
-    const { address } = useAccount();
-    const { vaultForChain, networkType } = useNetworkAndVaultContext();
-
-    const from = new Date();
-    from.setMonth(from.getMonth() - 1);
-    const to = new Date();
-
-    const {
-        data: chartData,
-        isError,
-        isLoading,
-    } = useRewards({
-        address,
-        network: networkType,
-        vault: vaultForChain!,
-        from,
-        to, // today
-    });
+    const { data: chartData, isError, isLoading } = useRewards();
 
     return (
         <div
@@ -45,12 +26,13 @@ export const RewardsComponent = () => {
 const RewardsChart = ({ data }: { data: ChartDataPoint[] }) => {
     return (
         <LineChart
-            width={700}
+            width={900}
             height={300}
             data={data}
             margin={{
                 top: 5,
                 bottom: 5,
+                left: 25,
             }}
         >
             <XAxis dataKey="date" />

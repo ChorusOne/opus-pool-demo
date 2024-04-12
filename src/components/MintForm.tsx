@@ -1,10 +1,10 @@
 import React, { useEffect } from 'react';
 import { formatEther } from 'viem';
-import { useNetworkAndVaultContext } from '../context/neworkAndVaultContext';
 import { useAccount } from 'wagmi';
 import toast, { LoaderIcon } from 'react-hot-toast';
 import { OsTokenPositionHealth } from '@chorus-one/opus-pool';
 import { AmountInput } from './AmountInput';
+import { useChainContext } from '../context/neworkAndVaultContext';
 
 export const MintForm = ({
     onSubmit,
@@ -28,14 +28,15 @@ export const MintForm = ({
           }
         | undefined;
 }) => {
-    const { wrongNetwork } = useNetworkAndVaultContext();
     const { isConnected } = useAccount();
+    const { chain } = useChainContext();
 
     useEffect(() => {
         if (isError) {
             toast.error('Something went wrong');
         }
     }, [isError]);
+    const isDisabled = !isConnected || isLoading || !chain;
 
     return (
         <div style={{ padding: '1rem', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
@@ -63,7 +64,7 @@ export const MintForm = ({
             >
                 <AmountInput
                     isSuccess={isSuccess}
-                    disabled={!isConnected || isLoading || wrongNetwork}
+                    disabled={isDisabled}
                     title={!isConnected ? 'Connect wallet' : 'Enter the amount to stake'}
                     setAmount={setAmount}
                 />
@@ -84,31 +85,25 @@ export const MintForm = ({
                 </div>
                 <button
                     disabled={
-                        !isConnected ||
-                        isLoading ||
-                        wrongNetwork ||
+                        isDisabled ||
                         healthForVault?.initialHealth !== OsTokenPositionHealth.Healthy ||
                         healthForVault?.updatedHealth !== OsTokenPositionHealth.Healthy
                     }
                     type="submit"
                 >
-                    {isConnected ? (
-                        isLoading ? (
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '0.5rem',
-                                }}
-                            >
-                                <LoaderIcon />
-                                <span>Waiting for confirmation</span>
-                            </div>
-                        ) : (
-                            'Mint osETH'
-                        )
+                    {isLoading ? (
+                        <div
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.5rem',
+                            }}
+                        >
+                            <LoaderIcon />
+                            <span>Waiting for confirmation</span>
+                        </div>
                     ) : (
-                        'Connect wallet to stake'
+                        'Mint osETH'
                     )}
                 </button>
             </form>

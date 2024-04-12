@@ -1,23 +1,17 @@
 import toast, { Toast } from 'react-hot-toast';
-import { explorerUrlsMap } from '../utils/constants';
-import { useNetworkAndVaultContext } from '../context/neworkAndVaultContext';
 import { TransactionType } from '../utils/types';
 
-export const SuccessToast = ({ type, hash, t }: { type: TransactionType; hash: string; t: Toast }) => {
-    const { networkType } = useNetworkAndVaultContext();
-    const txLink = explorerUrlsMap.get(networkType);
+export const SuccessToast = ({ type, txLink, t }: { type: TransactionType; txLink: string; t: Toast }) => {
     return (
         <div className="success-toast">
             <div className="toast-content">
                 <div>{type} transaction sent 🎉</div>
                 <div>
                     {txLink ? (
-                        <a href={txLink + hash} target="_blank" rel="noreferrer">
+                        <a href={txLink} target="_blank" rel="noreferrer">
                             View on Etherscan
                         </a>
-                    ) : (
-                        <span>Tx: {hash}</span>
-                    )}
+                    ) : null}
                 </div>
             </div>
             <button
@@ -34,10 +28,11 @@ export const SuccessToast = ({ type, hash, t }: { type: TransactionType; hash: s
     );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const showSuccessToast = (data: string, txType: TransactionType) => {
     toast.success(
         (t) => {
-            return <SuccessToast hash={data} t={t} type={txType} />;
+            return <SuccessToast txLink={data} t={t} type={txType} />;
         },
         {
             duration: 10_000,

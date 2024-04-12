@@ -1,14 +1,12 @@
-import { Networks } from '@chorus-one/opus-pool';
-import React, { createContext, useContext } from 'react';
-import { Hex } from 'viem';
+import { OpusPool } from '@chorus-one/opus-pool';
+import React, { createContext, useContext, useMemo } from 'react';
+import { Chain } from 'viem';
+import { useAccount } from 'wagmi';
+import { availableChains } from '../web3/config';
 
 type networkContextType = {
-    networkType: Networks;
-    setNetworkType: (value: Networks) => void;
-    wrongNetwork: boolean;
-    setWrongNetwork: (value: boolean) => void;
-    vaultForChain: Hex | undefined;
-    setVaultForChain: (value: Hex | undefined) => void;
+    chain?: Chain;
+    pool?: OpusPool;
 };
 
 type Props = {
@@ -16,38 +14,37 @@ type Props = {
 };
 
 const networkContexDefault: networkContextType = {
-    networkType: Networks.Holesky,
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
-    setNetworkType: () => {},
-    wrongNetwork: false,
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
-    setWrongNetwork: () => {},
-    vaultForChain: undefined,
-    setVaultForChain: () => [],
+    chain: undefined,
+    pool: undefined,
 };
 
 const NetworkContext = createContext<networkContextType>(networkContexDefault);
 
-const useNetworkAndVaultContext = () => {
+const useChainContext = () => {
     return useContext(NetworkContext);
 };
 
 function NetworkProvider({ children }: Props) {
-    const [networkType, setNetworkType] = React.useState<Networks>(Networks.Holesky);
-    const [wrongNetwork, setWrongNetwork] = React.useState<boolean>(false);
-    const [vaultForChain, setVaultForChain] = React.useState<Hex | undefined>(undefined);
+    const { address: userAddress, chain: wagmiChain } = useAccount();
+
+    const chain = useMemo(() => {
+        return availableChains.find((chain) => chain.id === wagmiChain?.id);
+    }, [wagmiChain]);
+
+    const pool = useMemo(() => {
+        if (!userAddress || !chain) return undefined;
+        return new OpusPool({
+            address: userAddress,
+            network: chain.custom.opusPoolSdkName,
+        });
+    }, [userAddress, chain]);
 
     const value = {
-        networkType,
-        setNetworkType,
-        wrongNetwork,
-        setWrongNetwork,
-        vaultForChain,
-        setVaultForChain,
+        chain,
+        pool,
     };
 
     return <NetworkContext.Provider value={value}>{children}</NetworkContext.Provider>;
 }
 
-// eslint-disable-next-line react-refresh/only-export-components
-export { useNetworkAndVaultContext, NetworkProvider, NetworkContext };
+export { NetworkProvider, useChainContext };

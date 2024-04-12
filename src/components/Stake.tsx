@@ -1,10 +1,10 @@
 import React from 'react';
-import { useAccount, useBalance, useWalletClient } from 'wagmi';
+import { useAccount, useBalance } from 'wagmi';
 import { FormComponent } from './FormComponent';
 import { useStakeMutation } from '../hooks/useStakeMutation';
 import { useState } from 'react';
 import { parseEther } from 'viem';
-import { useNetworkAndVaultContext } from '../context/neworkAndVaultContext';
+import { useChainContext } from '../context/neworkAndVaultContext';
 
 export const StakeComponent = () => {
     const { address } = useAccount();
@@ -12,21 +12,15 @@ export const StakeComponent = () => {
         address,
     });
     const [amount, setAmount] = useState<bigint>(parseEther('0'));
-    const { networkType, vaultForChain } = useNetworkAndVaultContext();
 
-    const { mutate: stake, isError, isLoading, isSuccess } = useStakeMutation();
-
-    const { data: walletClient } = useWalletClient();
+    const { mutate: stake, isError, isPending, isSuccess } = useStakeMutation();
+    const { chain } = useChainContext();
 
     const handleStake = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        if (!address || !vaultForChain) return;
+        if (!address || !chain) return;
         stake({
-            userAddress: address,
-            network: networkType,
-            vault: vaultForChain,
             amount,
-            walletClient,
         });
         setAmount(parseEther('0'));
     };
@@ -40,7 +34,7 @@ export const StakeComponent = () => {
                 maxAmount={balance?.value}
                 setAmount={setAmount}
                 isError={isError}
-                isLoading={isLoading}
+                isLoading={isPending}
                 isSuccess={isSuccess}
                 btnLabel="Stake"
             />
