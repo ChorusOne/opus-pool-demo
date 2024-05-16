@@ -47,7 +47,7 @@ export const availableChains = [customMainnet, customHolesky] as const;
 
 const metadata = {
     name: 'Opus Pool',
-    description: 'Opus Pool',
+    description: 'Opus Pool - demo page',
     url: '',
     icons: [''],
 };
